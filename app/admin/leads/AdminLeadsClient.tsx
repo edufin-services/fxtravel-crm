@@ -288,6 +288,7 @@ export default function AdminLeadsClient({
   const [channelFilter, setChannelFilter] = useState<Channel | "All">("All");
   const [serviceFilter, setServiceFilter] = useState<string>("All Services");
   const [locationFilter, setLocationFilter] = useState<string>(initialLocation);
+  const [adFilter, setAdFilter] = useState<string>("All Ads");
   const [datePreset, setDatePreset] = useState<string>("All Dates");
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
@@ -318,8 +319,9 @@ export default function AdminLeadsClient({
     if (channelFilter !== "All") count++;
     if (serviceFilter !== "All Services") count++;
     if (locationFilter !== "All Locations") count++;
+    if (adFilter !== "All Ads") count++;
     return count;
-  }, [datePreset, userFilter, stageFilter, channelFilter, serviceFilter, locationFilter]);
+  }, [datePreset, userFilter, stageFilter, channelFilter, serviceFilter, locationFilter, adFilter]);
 
   function handleResetFilters() {
     setDatePreset("All Dates");
@@ -330,8 +332,20 @@ export default function AdminLeadsClient({
     setChannelFilter("All");
     setServiceFilter("All Services");
     setLocationFilter("All Locations");
+    setAdFilter("All Ads");
     setQuery("");
   }
+
+  const availableAds = useMemo(() => {
+    const counts: Record<string, number> = {};
+    leads.forEach((l) => {
+      const label = l.adName?.trim() || l.adsetName?.trim();
+      if (label) counts[label] = (counts[label] || 0) + 1;
+    });
+    return Object.entries(counts)
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([name, count]) => ({ name, count }));
+  }, [leads]);
 
   const availableLocations = useMemo(() => {
     const locSet = new Set<string>();
@@ -374,7 +388,10 @@ export default function AdminLeadsClient({
             l.stage.toLowerCase().includes(q) ||
             (agentMap[l.ownerId] ?? "").toLowerCase().includes(q) ||
             (l.city ?? "").toLowerCase().includes(q) ||
-            (l.assignedBranchName ?? "").toLowerCase().includes(q);
+            (l.assignedBranchName ?? "").toLowerCase().includes(q) ||
+            (l.adName ?? "").toLowerCase().includes(q) ||
+            (l.adsetName ?? "").toLowerCase().includes(q) ||
+            (l.campaignName ?? "").toLowerCase().includes(q);
           if (!matchQuery) return false;
         }
 
@@ -413,6 +430,14 @@ export default function AdminLeadsClient({
             activeServices.includes(serviceFilter) ||
             (serviceFilter === "Domestic Tours" && (l.services?.includes("Tours & Packages") || l.serviceType === "Tours & Packages"));
           if (!matchService) return false;
+        }
+
+        // Ad / Ad Set Filter
+        if (adFilter !== "All Ads") {
+          const adLabel = l.adName?.trim() || l.adsetName?.trim() || "";
+          if (adLabel.toLowerCase() !== adFilter.toLowerCase() && (l.adsetName?.trim() || "").toLowerCase() !== adFilter.toLowerCase()) {
+            return false;
+          }
         }
 
         // Date Filter
@@ -464,6 +489,7 @@ export default function AdminLeadsClient({
     locationFilter,
     channelFilter,
     serviceFilter,
+    adFilter,
     datePreset,
     startDate,
     endDate,
@@ -561,6 +587,7 @@ export default function AdminLeadsClient({
     channelFilter !== "All" ||
     serviceFilter !== "All Services" ||
     locationFilter !== "All Locations" ||
+    adFilter !== "All Ads" ||
     (datePreset !== "All Dates" && datePreset !== "All Time");
 
   const exportableFilteredLeads = useMemo(() => {
@@ -996,7 +1023,7 @@ export default function AdminLeadsClient({
                   </div>
 
                   {/* Agent / User (Admin-only) */}
-                  <div className="col-span-2">
+                  <div className={availableAds.length > 0 ? "" : "col-span-2"}>
                     <label className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
                       Assigned Agent
                     </label>
@@ -1016,6 +1043,32 @@ export default function AdminLeadsClient({
                       </div>
                     </div>
                   </div>
+
+                  {/* Ad / Ad Set */}
+                  {availableAds.length > 0 && (
+                    <div>
+                      <label className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
+                        Ad / Ad Set
+                      </label>
+                      <div className="relative">
+                        <select
+                          value={adFilter}
+                          onChange={(e) => setAdFilter(e.target.value)}
+                          className="w-full appearance-none rounded-xl border border-zinc-200 bg-zinc-50/80 pl-2.5 pr-7 py-1.5 text-xs font-bold text-zinc-800 hover:border-zinc-300 focus:border-emerald-500 focus:bg-white focus:outline-none transition-all cursor-pointer"
+                        >
+                          <option value="All Ads">All Ads</option>
+                          {availableAds.map((a) => (
+                            <option key={a.name} value={a.name}>
+                              {a.name} ({a.count})
+                            </option>
+                          ))}
+                        </select>
+                        <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400">
+                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Popover Footer */}
@@ -1221,6 +1274,26 @@ export default function AdminLeadsClient({
                                 {svc}
                               </span>
                             ))}
+
+                            {(deal.adName || deal.adsetName) && (
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold border ${
+                                  isColored
+                                    ? "bg-white/20 text-white border-white/30"
+                                    : "bg-sky-50 text-sky-700 border-sky-200"
+                                }`}
+                                title={[
+                                  deal.adName && `Ad: ${deal.adName}`,
+                                  deal.adsetName && `Ad Set: ${deal.adsetName}`,
+                                  deal.campaignName && `Campaign: ${deal.campaignName}`,
+                                ].filter(Boolean).join(" · ")}
+                              >
+                                <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" className="shrink-0">
+                                  <path d="m3 11 18-5v12L3 13v-2z" strokeLinecap="round" strokeLinejoin="round"/>
+                                </svg>
+                                <span className="truncate max-w-[140px]">{deal.adName || deal.adsetName}</span>
+                              </span>
+                            )}
 
                             {deal.value > 0 && (
                               <span className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-bold border ${
@@ -1434,6 +1507,19 @@ export default function AdminLeadsClient({
                                 <span className="inline-flex items-center gap-1 rounded bg-amber-50 border border-amber-200/70 text-[10px] font-bold text-amber-800 px-1.5 py-0.5">
                                   <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" strokeLinecap="round" strokeLinejoin="round"/><circle cx="12" cy="10" r="3" strokeLinecap="round" strokeLinejoin="round"/></svg>
                                   {deal.city || deal.assignedBranchName}
+                                </span>
+                              )}
+                              {(deal.adName || deal.adsetName) && (
+                                <span
+                                  className="inline-flex items-center gap-1 rounded bg-sky-50 border border-sky-200/80 text-[10px] font-bold text-sky-700 px-1.5 py-0.5"
+                                  title={[
+                                    deal.adName && `Ad: ${deal.adName}`,
+                                    deal.adsetName && `Ad Set: ${deal.adsetName}`,
+                                    deal.campaignName && `Campaign: ${deal.campaignName}`,
+                                  ].filter(Boolean).join(" · ")}
+                                >
+                                  <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="m3 11 18-5v12L3 13v-2z" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                                  {deal.adName || deal.adsetName}
                                 </span>
                               )}
                             </div>

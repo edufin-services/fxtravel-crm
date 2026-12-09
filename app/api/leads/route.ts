@@ -31,6 +31,7 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const {
     name, channel, stage, phone, services, notes, email, value, city, state,
+    adName, adsetName, campaignName,
     companyName, designation, yearlyVolume, rateOfferedCN, rateOfferedCard, rateOfferedTTDD, nextFollowUp, feedback, clientVisitStatus,
   } = body ?? {};
   const cleanPhone = typeof phone === "string" ? phone.replace(/\D/g, "") : "";
@@ -54,6 +55,9 @@ export async function POST(request: NextRequest) {
     email: typeof email === "string" ? email.trim() : undefined,
     city: typeof city === "string" ? city.trim() : undefined,
     state: typeof state === "string" ? state.trim() : undefined,
+    adName: typeof adName === "string" ? adName.trim() : undefined,
+    adsetName: typeof adsetName === "string" ? adsetName.trim() : undefined,
+    campaignName: typeof campaignName === "string" ? campaignName.trim() : undefined,
     services: Array.isArray(services) ? services : [],
     notes: typeof notes === "string" ? notes : "",
     companyName: typeof companyName === "string" ? companyName.trim() : undefined,

@@ -83,6 +83,9 @@ const LeadSchema = new Schema({
   travelDate: String,
   assignedBranchId: String,
   assignedBranchName: String,
+  adName: { type: String, default: "" },
+  adsetName: { type: String, default: "" },
+  campaignName: { type: String, default: "" },
   corporateId: String,
   corporateStatus: { type: String, enum: ["none", "pending_hod_approval", "approved", "rejected"], default: "none" },
 
@@ -306,6 +309,9 @@ const ImportedLeadSchema = new Schema({
   assignedAt: { type: String, default: null },
   uploadedAt: { type: String, required: true, index: true },
   fileName: { type: String, default: "" },
+  adName: { type: String, default: "" },
+  adsetName: { type: String, default: "" },
+  campaignName: { type: String, default: "" },
 });
 
 export const ImportedLeadModel = models.ImportedLead ?? model("ImportedLead", ImportedLeadSchema);

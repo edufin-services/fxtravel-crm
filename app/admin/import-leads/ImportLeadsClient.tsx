@@ -168,7 +168,16 @@ export default function ImportLeadsClient({
   const [isDragOver, setIsDragOver] = useState(false);
   const [uploadTargetUserId, setUploadTargetUserId] = useState<string>("");
   const [parsedPreview, setParsedPreview] = useState<
-    Array<{ name: string; phone: string; rawPhone: string; platform: string; channel: Channel }>
+    Array<{
+      name: string;
+      phone: string;
+      rawPhone: string;
+      platform: string;
+      channel: Channel;
+      adName?: string;
+      adsetName?: string;
+      campaignName?: string;
+    }>
   >([]);
   const [previewFileName, setPreviewFileName] = useState("");
   const [showPreviewModal, setShowPreviewModal] = useState(false);
@@ -215,7 +224,11 @@ export default function ImportLeadsClient({
           (l.platform || "").toLowerCase().includes(q) || (l.channel || "").toLowerCase().includes(q);
         const matchesAssigned = (l.assignedToUserName || "").toLowerCase().includes(q);
         const matchesFile = (l.fileName || "").toLowerCase().includes(q);
-        return matchesName || matchesPhone || matchesPlatform || matchesAssigned || matchesFile;
+        const matchesAd =
+          (l.adName || "").toLowerCase().includes(q) ||
+          (l.adsetName || "").toLowerCase().includes(q) ||
+          (l.campaignName || "").toLowerCase().includes(q);
+        return matchesName || matchesPhone || matchesPlatform || matchesAssigned || matchesFile || matchesAd;
       }
 
       return true;
@@ -281,12 +294,18 @@ export default function ImportLeadsClient({
       rawPhone: string;
       platform: string;
       channel: Channel;
+      adName?: string;
+      adsetName?: string;
+      campaignName?: string;
     }> = [];
 
     for (const row of rows) {
       let nameVal = "";
       let phoneVal = "";
       let platformVal = "";
+      let adNameVal = "";
+      let adsetNameVal = "";
+      let campaignNameVal = "";
 
       for (const [key, val] of Object.entries(row)) {
         const normalizedKey = key.trim().toLowerCase().replace(/[\s_-]+/g, "");
@@ -322,10 +341,24 @@ export default function ImportLeadsClient({
           normalizedKey === "channel" ||
           normalizedKey === "sourceplatform" ||
           normalizedKey === "adplatform" ||
-          normalizedKey === "social" ||
-          normalizedKey === "campaign"
+          normalizedKey === "social"
         ) {
           platformVal = String(val).trim();
+        } else if (
+          normalizedKey === "adname" ||
+          normalizedKey === "ad"
+        ) {
+          adNameVal = String(val).trim();
+        } else if (
+          normalizedKey === "adsetname" ||
+          normalizedKey === "adset"
+        ) {
+          adsetNameVal = String(val).trim();
+        } else if (
+          normalizedKey === "campaignname" ||
+          normalizedKey === "campaign"
+        ) {
+          campaignNameVal = String(val).trim();
         }
       }
 
@@ -375,6 +408,9 @@ export default function ImportLeadsClient({
         rawPhone: raw,
         platform: platform || "fb",
         channel,
+        ...(adNameVal ? { adName: adNameVal } : {}),
+        ...(adsetNameVal ? { adsetName: adsetNameVal } : {}),
+        ...(campaignNameVal ? { campaignName: campaignNameVal } : {}),
       });
     }
 
@@ -468,6 +504,9 @@ export default function ImportLeadsClient({
         platform: p.platform,
         channel: p.channel,
         fileName: previewFileName,
+        ...(p.adName ? { adName: p.adName } : {}),
+        ...(p.adsetName ? { adsetName: p.adsetName } : {}),
+        ...(p.campaignName ? { campaignName: p.campaignName } : {}),
       }));
 
     if (cleanNonDuplicates.length === 0) {
@@ -1102,6 +1141,14 @@ export default function ImportLeadsClient({
                           </div>
                           <div className="min-w-0">
                             <p className="font-bold text-zinc-900 text-sm leading-snug">{lead.name}</p>
+                            {(lead.adName || lead.adsetName) && (
+                              <span
+                                className="mt-0.5 inline-flex items-center gap-1 rounded bg-sky-50 border border-sky-200 px-1.5 py-0.5 text-[10px] font-bold text-sky-700"
+                                title={[lead.adName && `Ad: ${lead.adName}`, lead.adsetName && `Ad Set: ${lead.adsetName}`, lead.campaignName && `Campaign: ${lead.campaignName}`].filter(Boolean).join(" · ")}
+                              >
+                                {lead.adName || lead.adsetName}
+                              </span>
+                            )}
                             {lead.fileName && (
                               <p className="text-[11px] text-zinc-400 truncate max-w-[180px]" title={lead.fileName}>
                                 {lead.fileName}
@@ -1285,6 +1332,7 @@ export default function ImportLeadsClient({
                     <tr>
                       <th className="px-4 py-2.5">#</th>
                       <th className="px-4 py-2.5">Platform</th>
+                      <th className="px-4 py-2.5">Ad / Ad Set</th>
                       <th className="px-4 py-2.5">Customer Name</th>
                       <th className="px-4 py-2.5">WhatsApp / Phone</th>
                       <th className="px-4 py-2.5">Duplicate Status</th>
@@ -1309,6 +1357,15 @@ export default function ImportLeadsClient({
                           >
                             {item.platform === "fb" ? "Facebook (fb)" : item.platform === "ig" ? "Instagram (ig)" : item.platform}
                           </span>
+                        </td>
+                        <td className="px-4 py-2.5">
+                          {item.adName || item.adsetName ? (
+                            <span className="inline-block rounded-md bg-sky-50 text-sky-700 border border-sky-200 px-2 py-0.5 text-[11px] font-bold">
+                              {item.adName || item.adsetName}
+                            </span>
+                          ) : (
+                            <span className="text-zinc-300">—</span>
+                          )}
                         </td>
                         <td className={`px-4 py-2.5 font-bold ${item.isDuplicate ? "text-zinc-500 line-through" : "text-zinc-900"}`}>
                           {item.name}

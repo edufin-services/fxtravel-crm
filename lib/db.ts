@@ -91,6 +91,9 @@ export type Lead = {
   travelDate?: string;
   assignedBranchId?: string;
   assignedBranchName?: string;
+  adName?: string;
+  adsetName?: string;
+  campaignName?: string;
   corporateId?: string;
   corporateStatus?: string;
 
@@ -222,6 +225,9 @@ export type ImportedLead = {
   assignedAt?: string | null;
   uploadedAt: string;
   fileName?: string;
+  adName?: string;
+  adsetName?: string;
+  campaignName?: string;
 };
 
 export type LeadActivityType = "stage_change" | "new_lead" | "lead_confirmed" | "lead_updated" | "lead_deleted";
@@ -692,7 +698,7 @@ export async function updateLead(
   updates: Partial<Pick<Lead,
     "stage" | "value" | "name" | "channel" | "email" | "phone" | "color" | "notes" | "formNotes" |
     "city" | "state" | "neetStatus" | "preferredCountry" | "preferredUniversity1" | "preferredUniversity2" | "assignAgent" | "ownerId" |
-    "assignedBranchId" | "assignedBranchName" |
+    "assignedBranchId" | "assignedBranchName" | "adName" | "adsetName" | "campaignName" |
     "firstPayment" | "secondPayment" | "thirdPaymentAmount" | "otcAmount" | "totalServiceCharge" |
     "companyName" | "designation" | "yearlyVolume" | "rateOfferedCN" | "rateOfferedCard" | "rateOfferedTTDD" | "nextFollowUp" | "feedback" | "clientVisitStatus" |
     "assignedAt" | "assignedByUserId" | "assignedByUserName" | "assignedFromUserId" | "assignedFromUserName" | "originalCreatedAt"
@@ -832,7 +838,7 @@ export async function updateLeadAdmin(
   updates: Partial<Pick<Lead,
     "ownerId" | "stage" | "value" | "name" | "channel" | "email" | "phone" | "color" | "notes" | "formNotes" |
     "city" | "state" | "neetStatus" | "preferredCountry" | "preferredUniversity1" | "preferredUniversity2" | "assignAgent" |
-    "assignedBranchId" | "assignedBranchName" |
+    "assignedBranchId" | "assignedBranchName" | "adName" | "adsetName" | "campaignName" |
     "firstPayment" | "secondPayment" | "thirdPaymentAmount" | "otcAmount" | "totalServiceCharge" |
     "companyName" | "designation" | "yearlyVolume" | "rateOfferedCN" | "rateOfferedCard" | "rateOfferedTTDD" | "nextFollowUp" | "feedback" | "clientVisitStatus" |
     "assignedAt" | "assignedByUserId" | "assignedByUserName" | "assignedFromUserId" | "assignedFromUserName" | "originalCreatedAt"
@@ -1608,6 +1614,14 @@ export async function assignImportedLead(
   const now = new Date().toISOString();
 
   // Create lead in CRM with initial stage
+  const impText = `${imp.adsetName || ""} ${imp.adName || ""} ${imp.campaignName || ""}`.toLowerCase();
+  const inferredService = impText.includes("international")
+    ? "International Tours"
+    : impText.includes("domestic")
+    ? "Domestic Tours"
+    : impText.includes("flight") || impText.includes("hotel")
+    ? "Flights/Hotels"
+    : undefined;
   const createdLead = await createLead({
     ownerId: userId,
     assignAgent: userName,
@@ -1616,8 +1630,12 @@ export async function assignImportedLead(
     channel: (imp.channel as Channel) || "Facebook",
     stage: "Initial",
     value: 0,
-    notes: `Imported via Admin XLS Upload · Platform: ${imp.platform || "N/A"}${imp.fileName ? ` · File: ${imp.fileName}` : ""}`,
-    services: [],
+    notes: `Imported via Admin XLS Upload · Platform: ${imp.platform || "N/A"}${imp.adName ? ` · Ad: ${imp.adName}` : ""}${imp.adsetName ? ` · Ad Set: ${imp.adsetName}` : ""}${imp.fileName ? ` · File: ${imp.fileName}` : ""}`,
+    services: inferredService ? [inferredService] : [],
+    ...(inferredService ? { serviceType: inferredService } : {}),
+    adName: imp.adName || undefined,
+    adsetName: imp.adsetName || undefined,
+    campaignName: imp.campaignName || undefined,
     assignedAt: now,
     assignedByUserId: "admin",
     assignedByUserName: "Admin",
@@ -1657,6 +1675,14 @@ export async function bulkAssignImportedLeads(
 
   for (const doc of docs) {
     const imp = toPlain<ImportedLead>(doc);
+    const impText = `${imp.adsetName || ""} ${imp.adName || ""} ${imp.campaignName || ""}`.toLowerCase();
+    const inferredService = impText.includes("international")
+      ? "International Tours"
+      : impText.includes("domestic")
+      ? "Domestic Tours"
+      : impText.includes("flight") || impText.includes("hotel")
+      ? "Flights/Hotels"
+      : undefined;
     const createdLead = await createLead({
       ownerId: userId,
       assignAgent: userName,
@@ -1665,8 +1691,12 @@ export async function bulkAssignImportedLeads(
       channel: (imp.channel as Channel) || "Facebook",
       stage: "Initial",
       value: 0,
-      notes: `Imported via Admin XLS Upload · Platform: ${imp.platform || "N/A"}${imp.fileName ? ` · File: ${imp.fileName}` : ""}`,
-      services: [],
+      notes: `Imported via Admin XLS Upload · Platform: ${imp.platform || "N/A"}${imp.adName ? ` · Ad: ${imp.adName}` : ""}${imp.adsetName ? ` · Ad Set: ${imp.adsetName}` : ""}${imp.fileName ? ` · File: ${imp.fileName}` : ""}`,
+      services: inferredService ? [inferredService] : [],
+      ...(inferredService ? { serviceType: inferredService } : {}),
+      adName: imp.adName || undefined,
+      adsetName: imp.adsetName || undefined,
+      campaignName: imp.campaignName || undefined,
       assignedAt: now,
       assignedByUserId: "admin",
       assignedByUserName: "Admin",
@@ -1705,6 +1735,14 @@ export async function distributeImportedLeads(
     const doc = docs[i];
     const user = users[i % users.length];
     const imp = toPlain<ImportedLead>(doc);
+    const impText = `${imp.adsetName || ""} ${imp.adName || ""} ${imp.campaignName || ""}`.toLowerCase();
+    const inferredService = impText.includes("international")
+      ? "International Tours"
+      : impText.includes("domestic")
+      ? "Domestic Tours"
+      : impText.includes("flight") || impText.includes("hotel")
+      ? "Flights/Hotels"
+      : undefined;
 
     const createdLead = await createLead({
       ownerId: user.id,
@@ -1713,8 +1751,12 @@ export async function distributeImportedLeads(
       channel: (imp.channel as Channel) || "Facebook",
       stage: "Initial",
       value: 0,
-      notes: `Imported via Admin XLS Upload · Platform: ${imp.platform || "N/A"}${imp.fileName ? ` · File: ${imp.fileName}` : ""}`,
-      services: [],
+      notes: `Imported via Admin XLS Upload · Platform: ${imp.platform || "N/A"}${imp.adName ? ` · Ad: ${imp.adName}` : ""}${imp.adsetName ? ` · Ad Set: ${imp.adsetName}` : ""}${imp.fileName ? ` · File: ${imp.fileName}` : ""}`,
+      services: inferredService ? [inferredService] : [],
+      ...(inferredService ? { serviceType: inferredService } : {}),
+      adName: imp.adName || undefined,
+      adsetName: imp.adsetName || undefined,
+      campaignName: imp.campaignName || undefined,
     });
     leads.push(createdLead);
 

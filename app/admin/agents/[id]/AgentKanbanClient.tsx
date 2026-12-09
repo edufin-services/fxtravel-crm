@@ -903,12 +903,13 @@ export default function AgentKanbanClient({
                             </div>
                           )}
 
-                          {/* Services */}
+                          {/* Services & Ad Source */}
                           {(() => {
                             const rawList = deal.services && deal.services.length > 0 ? deal.services : deal.serviceType ? [deal.serviceType] : [];
                             const filtered = rawList.filter((s) => Boolean(s) && s !== "Tours & Packages");
                             const displayList = filtered.length > 0 ? filtered : rawList.includes("Tours & Packages") ? ["Domestic Tours"] : [];
-                            if (displayList.length === 0) return null;
+                            const adLabel = deal.adName || deal.adsetName;
+                            if (displayList.length === 0 && !adLabel) return null;
                             return (
                               <div className="mt-2 flex flex-wrap gap-1.5">
                                 {displayList.map((svc) => (
@@ -916,6 +917,21 @@ export default function AgentKanbanClient({
                                     {svc}
                                   </span>
                                 ))}
+                                {adLabel && (
+                                  <span
+                                    className="inline-flex items-center gap-1 rounded-lg bg-sky-50 border border-sky-200 px-2.5 py-0.5 text-xs font-bold text-sky-700 shadow-2xs"
+                                    title={[
+                                      deal.adName && `Ad: ${deal.adName}`,
+                                      deal.adsetName && `Ad Set: ${deal.adsetName}`,
+                                      deal.campaignName && `Campaign: ${deal.campaignName}`,
+                                    ].filter(Boolean).join(" · ")}
+                                  >
+                                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3">
+                                      <path d="m3 11 18-5v12L3 13v-2z" strokeLinecap="round" strokeLinejoin="round"/>
+                                    </svg>
+                                    {adLabel}
+                                  </span>
+                                )}
                               </div>
                             );
                           })()}
@@ -1090,6 +1106,19 @@ export default function AgentKanbanClient({
                             ) : deal.email ? (
                               <p className="text-xs text-zinc-400 truncate max-w-[180px] mt-0.5">{deal.email}</p>
                             ) : null}
+                            {(deal.adName || deal.adsetName) && (
+                              <span
+                                className="mt-1 inline-flex items-center gap-1 rounded bg-sky-50 border border-sky-200/80 text-[10px] font-bold text-sky-700 px-1.5 py-0.5"
+                                title={[
+                                  deal.adName && `Ad: ${deal.adName}`,
+                                  deal.adsetName && `Ad Set: ${deal.adsetName}`,
+                                  deal.campaignName && `Campaign: ${deal.campaignName}`,
+                                ].filter(Boolean).join(" · ")}
+                              >
+                                <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="m3 11 18-5v12L3 13v-2z" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                                {deal.adName || deal.adsetName}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </td>

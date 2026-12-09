@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
   if (!session?.isAdmin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await request.json().catch(() => null);
-  const { ownerId, name, channel, stage, phone, services, notes, city, state } = body ?? {};
+  const { ownerId, name, channel, stage, phone, services, notes, city, state, adName, adsetName, campaignName } = body ?? {};
   const cleanPhone = typeof phone === "string" ? phone.replace(/\D/g, "") : "";
 
   if (
@@ -51,6 +51,9 @@ export async function POST(request: NextRequest) {
     notes: typeof notes === "string" ? notes : "",
     city: typeof city === "string" ? city.trim() : undefined,
     state: typeof state === "string" ? state.trim() : undefined,
+    adName: typeof adName === "string" ? adName.trim() : undefined,
+    adsetName: typeof adsetName === "string" ? adsetName.trim() : undefined,
+    campaignName: typeof campaignName === "string" ? campaignName.trim() : undefined,
     assignedAt: now,
     assignedByUserId: "admin",
     assignedByUserName: "Admin",

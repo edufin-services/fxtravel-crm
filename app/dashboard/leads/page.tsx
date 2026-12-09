@@ -297,6 +297,7 @@ function LeadsPageContent() {
   const [channelFilter, setChannelFilter] = useState<Channel | "All">("All");
   const [serviceFilter, setServiceFilter] = useState<string>("All Services");
   const [locationFilter, setLocationFilter] = useState<string>("All Locations");
+  const [adFilter, setAdFilter] = useState<string>("All Ads");
   const [datePreset, setDatePreset] = useState<"All Time" | "Today" | "Yesterday" | "7 Days" | "30 Days" | "Custom">("All Time");
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
@@ -547,6 +548,17 @@ function LeadsPageContent() {
     return Array.from(locs).sort();
   }, [leads]);
 
+  const availableAds = useMemo(() => {
+    const counts: Record<string, number> = {};
+    leads.forEach((l) => {
+      const label = l.adName?.trim() || l.adsetName?.trim();
+      if (label) counts[label] = (counts[label] || 0) + 1;
+    });
+    return Object.entries(counts)
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([name, count]) => ({ name, count }));
+  }, [leads]);
+
   const activeFilterCount = useMemo(() => {
     let count = 0;
     if (datePreset !== "All Time") count++;
@@ -554,8 +566,9 @@ function LeadsPageContent() {
     if (channelFilter !== "All") count++;
     if (serviceFilter !== "All Services") count++;
     if (locationFilter !== "All Locations") count++;
+    if (adFilter !== "All Ads") count++;
     return count;
-  }, [datePreset, stageFilter, channelFilter, serviceFilter, locationFilter]);
+  }, [datePreset, stageFilter, channelFilter, serviceFilter, locationFilter, adFilter]);
 
   function handleResetFilters() {
     setDatePreset("All Time");
@@ -565,6 +578,7 @@ function LeadsPageContent() {
     setChannelFilter("All");
     setServiceFilter("All Services");
     setLocationFilter("All Locations");
+    setAdFilter("All Ads");
   }
 
   // ── Filtered leads list ───────────────────────────────────────────────────────
@@ -589,6 +603,12 @@ function LeadsPageContent() {
         locationFilter === "All Locations" ||
         l.city?.toLowerCase() === locationFilter.toLowerCase() ||
         l.state?.toLowerCase() === locationFilter.toLowerCase();
+
+      // 4b. Ad / Ad Set Filter
+      const matchAd =
+        adFilter === "All Ads" ||
+        (l.adName?.trim() || l.adsetName?.trim() || "").toLowerCase() === adFilter.toLowerCase() ||
+        (l.adsetName?.trim() || "").toLowerCase() === adFilter.toLowerCase();
 
       // 5. Date Range Filter
       let matchDate = true;
@@ -624,13 +644,13 @@ function LeadsPageContent() {
         }
       }
 
-      return matchStage && matchChannel && matchService && matchLocation && matchDate;
+      return matchStage && matchChannel && matchService && matchLocation && matchAd && matchDate;
     }).sort((a, b) => {
       const timeA = new Date(a.createdAt || 0).getTime();
       const timeB = new Date(b.createdAt || 0).getTime();
       return sortOrder === "desc" ? timeB - timeA : timeA - timeB;
     });
-  }, [leads, stageFilter, channelFilter, serviceFilter, locationFilter, datePreset, startDate, endDate, sortOrder]);
+  }, [leads, stageFilter, channelFilter, serviceFilter, locationFilter, adFilter, datePreset, startDate, endDate, sortOrder]);
 
   const confirmedCount = filteredLeads.filter((l) => l.stage === "Confirmed").length;
   const total = filteredLeads.length;
@@ -910,6 +930,32 @@ function LeadsPageContent() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Ad / Ad Set */}
+                  {availableAds.length > 0 && (
+                    <div className="col-span-2">
+                      <label className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
+                        Ad / Ad Set
+                      </label>
+                      <div className="relative">
+                        <select
+                          value={adFilter}
+                          onChange={(e) => setAdFilter(e.target.value)}
+                          className="w-full appearance-none rounded-xl border border-zinc-200 bg-zinc-50/80 pl-2.5 pr-7 py-1.5 text-xs font-bold text-zinc-800 hover:border-zinc-300 focus:border-emerald-500 focus:bg-white focus:outline-none transition-all cursor-pointer"
+                        >
+                          <option value="All Ads">All Ads</option>
+                          {availableAds.map((a) => (
+                            <option key={a.name} value={a.name}>
+                              {a.name} ({a.count})
+                            </option>
+                          ))}
+                        </select>
+                        <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400">
+                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Footer */}
@@ -1145,6 +1191,26 @@ function LeadsPageContent() {
                               </span>
                             ))}
 
+                            {(deal.adName || deal.adsetName) && (
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold border ${
+                                  isColored
+                                    ? "bg-white/20 text-white border-white/30"
+                                    : "bg-sky-50 text-sky-700 border-sky-200"
+                                }`}
+                                title={[
+                                  deal.adName && `Ad: ${deal.adName}`,
+                                  deal.adsetName && `Ad Set: ${deal.adsetName}`,
+                                  deal.campaignName && `Campaign: ${deal.campaignName}`,
+                                ].filter(Boolean).join(" · ")}
+                              >
+                                <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" className="shrink-0">
+                                  <path d="m3 11 18-5v12L3 13v-2z" strokeLinecap="round" strokeLinejoin="round"/>
+                                </svg>
+                                <span className="truncate max-w-[140px]">{deal.adName || deal.adsetName}</span>
+                              </span>
+                            )}
+
                             {deal.value > 0 && (
                               <span className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-bold border ${
                                 isColored
@@ -1351,6 +1417,23 @@ function LeadsPageContent() {
                                   }`}>
                                     <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/><circle cx="12" cy="10" r="3"/></svg>
                                     {locText}
+                                  </span>
+                                )}
+                                {(deal.adName || deal.adsetName) && (
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.2 text-[10px] font-bold border ${
+                                      isColored
+                                        ? "bg-white/20 text-white border-white/40"
+                                        : "bg-sky-50 text-sky-700 border-sky-200/80"
+                                    }`}
+                                    title={[
+                                      deal.adName && `Ad: ${deal.adName}`,
+                                      deal.adsetName && `Ad Set: ${deal.adsetName}`,
+                                      deal.campaignName && `Campaign: ${deal.campaignName}`,
+                                    ].filter(Boolean).join(" · ")}
+                                  >
+                                    <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="m3 11 18-5v12L3 13v-2z" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                                    {deal.adName || deal.adsetName}
                                   </span>
                                 )}
                               </div>

@@ -234,7 +234,12 @@ function AssignedLeadsContent() {
             (l.assignedByUserName && l.assignedByUserName.toLowerCase().includes(q)) ||
             (l.assignedFromUserName && l.assignedFromUserName.toLowerCase().includes(q))
           );
-          if (!matchName && !matchPhone && !matchEmail && !matchAssigner) return false;
+          const matchAd = Boolean(
+            (l.adName && l.adName.toLowerCase().includes(q)) ||
+            (l.adsetName && l.adsetName.toLowerCase().includes(q)) ||
+            (l.campaignName && l.campaignName.toLowerCase().includes(q))
+          );
+          if (!matchName && !matchPhone && !matchEmail && !matchAssigner && !matchAd) return false;
         }
         return true;
       })
@@ -764,6 +769,26 @@ function AssignedLeadsContent() {
                             </span>
                           ))}
 
+                          {(deal.adName || deal.adsetName) && (
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold border ${
+                                isColored
+                                  ? "bg-white/20 text-white border-white/30"
+                                  : "bg-sky-50 text-sky-700 border-sky-200"
+                              }`}
+                              title={[
+                                deal.adName && `Ad: ${deal.adName}`,
+                                deal.adsetName && `Ad Set: ${deal.adsetName}`,
+                                deal.campaignName && `Campaign: ${deal.campaignName}`,
+                              ].filter(Boolean).join(" · ")}
+                            >
+                              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" className="shrink-0">
+                                <path d="m3 11 18-5v12L3 13v-2z" strokeLinecap="round" strokeLinejoin="round"/>
+                              </svg>
+                              <span className="truncate max-w-[140px]">{deal.adName || deal.adsetName}</span>
+                            </span>
+                          )}
+
                           {deal.value > 0 && (
                             <span className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
                               <span>₹</span>{deal.value.toLocaleString("en-IN")}
@@ -921,6 +946,18 @@ function AssignedLeadsContent() {
                               {s}
                             </span>
                           ))}
+                          {(deal.adName || deal.adsetName) && (
+                            <span
+                              className="inline-flex items-center gap-1 rounded-md bg-sky-50 border border-sky-200 px-1.5 py-0.5 text-[10px] font-bold text-sky-700"
+                              title={[
+                                deal.adName && `Ad: ${deal.adName}`,
+                                deal.adsetName && `Ad Set: ${deal.adsetName}`,
+                                deal.campaignName && `Campaign: ${deal.campaignName}`,
+                              ].filter(Boolean).join(" · ")}
+                            >
+                              {deal.adName || deal.adsetName}
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="px-5 py-3.5 text-xs font-medium text-zinc-500">

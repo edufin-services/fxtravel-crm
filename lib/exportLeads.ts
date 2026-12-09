@@ -27,6 +27,9 @@ export interface ExportLeadItem {
   assignedByUserName?: string | null;
   assignedAt?: string | null;
   assignedBranchName?: string;
+  adName?: string;
+  adsetName?: string;
+  campaignName?: string;
   notes?: string;
   formNotes?: string;
   sourceCurrency?: string;
@@ -104,6 +107,9 @@ export function mapLeadToExcelRow(lead: ExportLeadItem): Record<string, string |
     "Assigned By": lead.assignedByUserName || "",
     "Assigned Date": formatExportDate(lead.assignedAt),
     "Assigned Branch": lead.assignedBranchName || "",
+    "Ad Name": lead.adName || "",
+    "Ad Set": lead.adsetName || "",
+    "Campaign": lead.campaignName || "",
     "Notes": lead.notes || "",
     "Form / Web Enquiry Notes": lead.formNotes || "",
   };

@@ -36,6 +36,9 @@ export type DrawerLead = {
   preferredCountry?: string;
   preferredUniversity1?: string;
   preferredUniversity2?: string;
+  adName?: string;
+  adsetName?: string;
+  campaignName?: string;
   assignAgent?: string;
   assignedAt?: string | null;
   assignedByUserId?: string | null;
@@ -76,6 +79,7 @@ export type LeadUpdate = {
   services?: string[];
   city: string; state: string; neetStatus: string;
   preferredCountry: string; preferredUniversity1: string; preferredUniversity2: string;
+  adName?: string; adsetName?: string; campaignName?: string;
   assignAgent: string;
   ownerId: string;
   firstPayment: number; secondPayment: number; thirdPaymentAmount: number;
@@ -464,6 +468,9 @@ export default function LeadDrawer({
   const [preferredCountry, setPreferredCountry] = useState(lead.preferredCountry ?? "");
   const [preferredUniversity1, setPreferredUniversity1] = useState(lead.preferredUniversity1 ?? "");
   const [preferredUniversity2, setPreferredUniversity2] = useState(lead.preferredUniversity2 ?? "");
+  const [adName, setAdName] = useState(lead.adName ?? "");
+  const [adsetName, setAdsetName] = useState(lead.adsetName ?? "");
+  const [campaignName, setCampaignName] = useState(lead.campaignName ?? "");
   
   // Agent assignment: prioritize lead's existing ownerId, or match by name,
   // or default to current user if the user is a regular agent (never __admin__).
@@ -742,6 +749,7 @@ export default function LeadDrawer({
     const result = await onSubmit({
       name, stage, email, phone, color, notes, services: selectedServices,
       city, state, neetStatus, preferredCountry, preferredUniversity1, preferredUniversity2,
+      adName, adsetName, campaignName,
       assignAgent: assignAgentName,
       ownerId: effectiveOwnerId,
       firstPayment, secondPayment, thirdPaymentAmount, otcAmount, totalServiceCharge,
@@ -1087,6 +1095,57 @@ export default function LeadDrawer({
                   {lead.channel}
                 </span>
               </FieldRow>
+
+              <FieldRow
+                label="Ad / Creative"
+                icon={
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-400">
+                    <path d="m3 11 18-5v12L3 13v-2z" strokeLinecap="round" strokeLinejoin="round"/>
+                    <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                }
+              >
+                <input
+                  value={adName}
+                  onChange={(e) => setAdName(e.target.value)}
+                  className={inputCls}
+                  placeholder="e.g. Singapore (D), Baku (D)"
+                />
+              </FieldRow>
+
+              <FieldRow
+                label="Ad Set"
+                icon={
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-400">
+                    <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>
+                  </svg>
+                }
+              >
+                <input
+                  value={adsetName}
+                  onChange={(e) => setAdsetName(e.target.value)}
+                  className={inputCls}
+                  placeholder="e.g. International, Domestic"
+                />
+              </FieldRow>
+
+              {campaignName && (
+                <FieldRow
+                  label="Campaign"
+                  icon={
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-400">
+                      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                    </svg>
+                  }
+                >
+                  <input
+                    value={campaignName}
+                    onChange={(e) => setCampaignName(e.target.value)}
+                    className={inputCls}
+                    placeholder="Campaign name"
+                  />
+                </FieldRow>
+              )}
 
               <FieldRow
                 label="Revenue (₹)"

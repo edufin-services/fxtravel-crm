@@ -148,6 +148,9 @@ export async function POST(request: NextRequest) {
       ]) || "";
 
     const state = extractField(data, ["state", "State", "Region", "Province"]);
+    const adName = extractField(data, ["ad_name", "adName", "Ad Name", "ad", "Ad"]);
+    const adsetName = extractField(data, ["adset_name", "adsetName", "Ad Set", "Adset Name", "ad_set_name", "ad_set"]);
+    const campaignName = extractField(data, ["campaign_name", "campaignName", "Campaign Name", "Campaign"]);
 
     const rawService = extractField(data, [
       "service",
@@ -334,6 +337,9 @@ export async function POST(request: NextRequest) {
       state: state || undefined,
       notes: compiledNotes,
       services: [serviceType],
+      ...(adName ? { adName } : {}),
+      ...(adsetName ? { adsetName } : {}),
+      ...(campaignName ? { campaignName } : {}),
     });
 
     return NextResponse.json(

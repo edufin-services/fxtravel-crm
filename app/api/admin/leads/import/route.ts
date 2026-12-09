@@ -159,6 +159,9 @@ function extractRowsFromWorkbook(buffer: ArrayBuffer | Buffer, fileName: string 
     platform: string;
     channel: Channel;
     fileName: string;
+    adName?: string;
+    adsetName?: string;
+    campaignName?: string;
   }> = [];
 
   for (const row of rawRows) {
@@ -166,6 +169,9 @@ function extractRowsFromWorkbook(buffer: ArrayBuffer | Buffer, fileName: string 
     let nameVal = "";
     let phoneVal = "";
     let platformVal = "";
+    let adNameVal = "";
+    let adsetNameVal = "";
+    let campaignNameVal = "";
 
     for (const [key, val] of Object.entries(row)) {
       const normalizedKey = key.trim().toLowerCase().replace(/[\s_-]+/g, "");
@@ -199,6 +205,21 @@ function extractRowsFromWorkbook(buffer: ArrayBuffer | Buffer, fileName: string 
         normalizedKey === "social"
       ) {
         platformVal = String(val).trim();
+      } else if (
+        normalizedKey === "adname" ||
+        normalizedKey === "ad"
+      ) {
+        adNameVal = String(val).trim();
+      } else if (
+        normalizedKey === "adsetname" ||
+        normalizedKey === "adset"
+      ) {
+        adsetNameVal = String(val).trim();
+      } else if (
+        normalizedKey === "campaignname" ||
+        normalizedKey === "campaign"
+      ) {
+        campaignNameVal = String(val).trim();
       }
     }
 
@@ -225,6 +246,9 @@ function extractRowsFromWorkbook(buffer: ArrayBuffer | Buffer, fileName: string 
       platform,
       channel,
       fileName,
+      ...(adNameVal ? { adName: adNameVal } : {}),
+      ...(adsetNameVal ? { adsetName: adsetNameVal } : {}),
+      ...(campaignNameVal ? { campaignName: campaignNameVal } : {}),
     });
   }
 
@@ -260,6 +284,9 @@ export async function POST(request: NextRequest) {
     platform?: string;
     channel?: Channel;
     fileName?: string;
+    adName?: string;
+    adsetName?: string;
+    campaignName?: string;
   }> = [];
 
   if (contentType.includes("multipart/form-data")) {
@@ -289,6 +316,9 @@ export async function POST(request: NextRequest) {
           platform,
           channel,
           fileName: String(l.fileName || body.fileName || "manual_upload.xls"),
+          ...(l.adName || l.ad_name ? { adName: String(l.adName || l.ad_name).trim() } : {}),
+          ...(l.adsetName || l.adset_name ? { adsetName: String(l.adsetName || l.adset_name).trim() } : {}),
+          ...(l.campaignName || l.campaign_name ? { campaignName: String(l.campaignName || l.campaign_name).trim() } : {}),
         };
       });
     }

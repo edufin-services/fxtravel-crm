@@ -79,9 +79,11 @@ export async function POST(request: NextRequest) {
         let apiError = "";
         const extraFormFields: string[] = [];
 
-        let campaignName = "";
-        let adsetName = "";
-        let adName = "";
+        let campaignName = change.value?.campaign_name || "";
+        let adsetName = change.value?.adset_name || "";
+        let adName = change.value?.ad_name || "";
+        const webhookAdId = change.value?.ad_id;
+        const webhookAdsetId = change.value?.adgroup_id || change.value?.adset_id;
 
         // 1. If we have a Page Access Token, fetch lead details from Meta Graph API
         if (pageAccessToken) {
@@ -92,9 +94,9 @@ export async function POST(request: NextRequest) {
             const leadData = await graphRes.json().catch(() => null);
 
             if (graphRes.ok && leadData) {
-              campaignName = leadData.campaign_name || "";
-              adsetName = leadData.adset_name || "";
-              adName = leadData.ad_name || "";
+              campaignName = leadData.campaign_name || campaignName || "";
+              adsetName = leadData.adset_name || adsetName || "";
+              adName = leadData.ad_name || adName || "";
 
               // If campaign name is not populated directly on leadgen, fetch via campaign_id
               if (!campaignName && leadData.campaign_id) {
@@ -108,10 +110,11 @@ export async function POST(request: NextRequest) {
               }
 
               // If adset name is not populated directly on leadgen, fetch via adset_id
-              if (!adsetName && leadData.adset_id) {
+              const resolvedAdsetId = leadData.adset_id || webhookAdsetId;
+              if (!adsetName && resolvedAdsetId) {
                 try {
                   const adsetRes = await fetch(
-                    `https://graph.facebook.com/v21.0/${leadData.adset_id}?fields=name&access_token=${pageAccessToken}`
+                    `https://graph.facebook.com/v21.0/${resolvedAdsetId}?fields=name&access_token=${pageAccessToken}`
                   );
                   const adsetData = await adsetRes.json().catch(() => null);
                   if (adsetData?.name) adsetName = adsetData.name;
@@ -119,10 +122,11 @@ export async function POST(request: NextRequest) {
               }
 
               // If ad name is not populated directly on leadgen, fetch via ad_id
-              if (!adName && leadData.ad_id) {
+              const resolvedAdId = leadData.ad_id || webhookAdId;
+              if (!adName && resolvedAdId) {
                 try {
                   const adRes = await fetch(
-                    `https://graph.facebook.com/v21.0/${leadData.ad_id}?fields=name&access_token=${pageAccessToken}`
+                    `https://graph.facebook.com/v21.0/${resolvedAdId}?fields=name&access_token=${pageAccessToken}`
                   );
                   const adData = await adRes.json().catch(() => null);
                   if (adData?.name) adName = adData.name;
@@ -406,6 +410,9 @@ export async function POST(request: NextRequest) {
           formNotes: formAnswers,
           services: leadServices,
           serviceType: leadServices[0],
+          adName: adName || undefined,
+          adsetName: adsetName || undefined,
+          campaignName: campaignName || undefined,
         });
 
         results.push({

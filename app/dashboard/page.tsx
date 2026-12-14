@@ -869,9 +869,24 @@ export default async function DashboardPage() {
                           <p className="font-bold text-zinc-900 text-sm truncate group-hover:text-emerald-700 transition-colors">
                             {lead.name}
                           </p>
-                          <p className="text-[11px] font-medium text-zinc-400 truncate">
-                            {lead.companyName || "Personal Enquiry"}
-                          </p>
+                          <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                            <p className="text-[11px] font-medium text-zinc-400 truncate">
+                              {lead.companyName || "Personal Enquiry"}
+                            </p>
+                            {(lead.adName || lead.adsetName) && (
+                              <span
+                                className="inline-flex items-center gap-1 rounded bg-sky-50 border border-sky-200/80 px-1.5 py-0.2 text-[10px] font-bold text-sky-700"
+                                title={[
+                                  lead.adName && `Ad: ${lead.adName}`,
+                                  lead.adsetName && `Ad Set: ${lead.adsetName}`,
+                                  lead.campaignName && `Campaign: ${lead.campaignName}`,
+                                ].filter(Boolean).join(" · ")}
+                              >
+                                <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="m3 11 18-5v12L3 13v-2z" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                                {lead.adName || lead.adsetName}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </td>

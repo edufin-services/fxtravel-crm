@@ -146,6 +146,7 @@ function AssignedLeadsContent() {
   const [stageFilter, setStageFilter] = useState<string>("All Stages");
   const [channelFilter, setChannelFilter] = useState<string>("All");
   const [assignerFilter, setAssignerFilter] = useState<string>("All");
+  const [adFilter, setAdFilter] = useState<string>("All Ads");
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
 
   // Interaction Modals
@@ -164,8 +165,8 @@ function AssignedLeadsContent() {
     try {
       setLoading(true);
       const [leadsRes, userRes] = await Promise.all([
-        fetch("/api/leads/assigned"),
-        fetch("/api/user/profile"),
+        fetch("/api/leads/assigned", { cache: "no-store" }),
+        fetch("/api/user/profile", { cache: "no-store" }),
       ]);
 
       if (userRes.ok) {
@@ -209,12 +210,30 @@ function AssignedLeadsContent() {
     return Array.from(set).sort();
   }, [leads]);
 
+  // Dynamic Ad / Ad Set list from leads
+  const availableAds = useMemo(() => {
+    const counts: Record<string, number> = {};
+    leads.forEach((l) => {
+      const label = l.adName?.trim() || l.adsetName?.trim();
+      if (label) counts[label] = (counts[label] || 0) + 1;
+    });
+    return Object.entries(counts)
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([name, count]) => ({ name, count }));
+  }, [leads]);
+
   // Filtered Leads
   const filteredLeads = useMemo(() => {
     return leads
       .filter((l) => {
         if (stageFilter !== "All Stages" && l.stage !== stageFilter) return false;
         if (channelFilter !== "All" && l.channel !== channelFilter) return false;
+        if (adFilter !== "All Ads") {
+          const adLabel = l.adName?.trim() || l.adsetName?.trim() || "";
+          if (adLabel.toLowerCase() !== adFilter.toLowerCase() && (l.adsetName?.trim() || "").toLowerCase() !== adFilter.toLowerCase()) {
+            return false;
+          }
+        }
         if (assignerFilter !== "All") {
           const fromName = l.assignedFromUserName?.trim().toLowerCase() || "";
           const byName = l.assignedByUserName?.trim().toLowerCase() || "admin";
@@ -248,7 +267,7 @@ function AssignedLeadsContent() {
         const timeB = new Date(b.createdAt).getTime();
         return sortOrder === "desc" ? timeB - timeA : timeA - timeB;
       });
-  }, [leads, stageFilter, channelFilter, assignerFilter, searchQuery, sortOrder]);
+  }, [leads, stageFilter, channelFilter, assignerFilter, adFilter, searchQuery, sortOrder]);
 
   // Lead Counts & Stats
   const totalCount = leads.length;
@@ -551,6 +570,22 @@ function AssignedLeadsContent() {
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
+
+          {/* Ad / Ad Set filter */}
+          {availableAds.length > 0 && (
+            <select
+              value={adFilter}
+              onChange={(e) => setAdFilter(e.target.value)}
+              className="text-xs font-semibold rounded-xl border border-zinc-200 bg-white px-3 py-2 text-zinc-700 hover:border-zinc-300 focus:border-emerald-500 focus:outline-none cursor-pointer"
+            >
+              <option value="All Ads">All Ads</option>
+              {availableAds.map((a) => (
+                <option key={a.name} value={a.name}>
+                  {a.name} ({a.count})
+                </option>
+              ))}
+            </select>
+          )}
 
           {/* Sort order toggle */}
           <button

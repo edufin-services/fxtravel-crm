@@ -14,6 +14,9 @@ type Lead = {
   deletedAt?: string | null;
   email?: string;
   phone?: string;
+  adName?: string;
+  adsetName?: string;
+  campaignName?: string;
 };
 
 const STAGE_COLORS: Record<string, string> = {
@@ -43,7 +46,10 @@ export default function BranchTrashClient({ initialLeads }: { initialLeads: Lead
       l.name.toLowerCase().includes(q) ||
       (l.phone ?? "").includes(q) ||
       (l.email ?? "").toLowerCase().includes(q) ||
-      l.stage.toLowerCase().includes(q)
+      l.stage.toLowerCase().includes(q) ||
+      (l.adName ?? "").toLowerCase().includes(q) ||
+      (l.adsetName ?? "").toLowerCase().includes(q) ||
+      (l.campaignName ?? "").toLowerCase().includes(q)
     );
   }, [leads, query]);
 
@@ -109,6 +115,19 @@ export default function BranchTrashClient({ initialLeads }: { initialLeads: Lead
                     <td className="px-5 py-3.5">
                       <p className="font-semibold text-zinc-900">{lead.name}</p>
                       {lead.phone && <p className="text-xs text-zinc-400 mt-0.5">{lead.phone}</p>}
+                      {(lead.adName || lead.adsetName) && (
+                        <span
+                          className="mt-1 inline-flex items-center gap-1 rounded bg-sky-50 border border-sky-200/80 px-1.5 py-0.5 text-[10px] font-bold text-sky-700"
+                          title={[
+                            lead.adName && `Ad: ${lead.adName}`,
+                            lead.adsetName && `Ad Set: ${lead.adsetName}`,
+                            lead.campaignName && `Campaign: ${lead.campaignName}`,
+                          ].filter(Boolean).join(" · ")}
+                        >
+                          <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="m3 11 18-5v12L3 13v-2z" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                          {lead.adName || lead.adsetName}
+                        </span>
+                      )}
                     </td>
                     <td className="px-5 py-3.5 text-zinc-500 text-xs">{lead.channel}</td>
                     <td className="px-5 py-3.5">

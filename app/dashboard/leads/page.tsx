@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, Suspense } from "rea
 import { useSearchParams } from "next/navigation";
 import { CHANNELS, SERVICES, STAGES, type Channel, type Stage } from "@/lib/constants";
 import { formatRelativeTime } from "@/lib/format";
+import { SearchIcon } from "@/app/dashboard/icons";
 import LeadDrawer, { type DrawerLead, type LeadDocument, type LeadUpdate } from "./LeadDrawer";
 import SetReminderModal from "./SetReminderModal";
 import ViewNoteModal, { getNoteStatus } from "./ViewNoteModal";
@@ -292,6 +293,7 @@ function LeadsPageContent() {
   const [dragOverStage, setDragOverStage] = useState<Stage | null>(null);
 
   // Filters State
+  const [query, setQuery] = useState<string>("");
   const [showFilterPopover, setShowFilterPopover] = useState(false);
   const [stageFilter, setStageFilter] = useState<string>("All Stages");
   const [channelFilter, setChannelFilter] = useState<Channel | "All">("All");
@@ -322,12 +324,12 @@ function LeadsPageContent() {
   const firedReminderIds = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    fetch("/api/leads")
+    fetch("/api/leads", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => setLeads(d.leads ?? []))
       .finally(() => setLoading(false));
 
-    fetch("/api/auth/me")
+    fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => { if (d.user?.id) setMyId(d.user.id); })
       .catch(() => {});
@@ -579,11 +581,28 @@ function LeadsPageContent() {
     setServiceFilter("All Services");
     setLocationFilter("All Locations");
     setAdFilter("All Ads");
+    setQuery("");
   }
 
   // ── Filtered leads list ───────────────────────────────────────────────────────
   const filteredLeads = useMemo(() => {
+    const q = query.trim().toLowerCase();
     return leads.filter((l) => {
+      // 0. Text Search Filter
+      if (q) {
+        const matchQuery =
+          l.name.toLowerCase().includes(q) ||
+          (l.phone ?? "").includes(q) ||
+          (l.email ?? "").toLowerCase().includes(q) ||
+          l.stage.toLowerCase().includes(q) ||
+          (l.city ?? "").toLowerCase().includes(q) ||
+          (l.state ?? "").toLowerCase().includes(q) ||
+          (l.adName ?? "").toLowerCase().includes(q) ||
+          (l.adsetName ?? "").toLowerCase().includes(q) ||
+          (l.campaignName ?? "").toLowerCase().includes(q);
+        if (!matchQuery) return false;
+      }
+
       // 1. Stage Filter
       const matchStage = stageFilter === "All Stages" || l.stage === stageFilter;
 
@@ -650,7 +669,7 @@ function LeadsPageContent() {
       const timeB = new Date(b.createdAt || 0).getTime();
       return sortOrder === "desc" ? timeB - timeA : timeA - timeB;
     });
-  }, [leads, stageFilter, channelFilter, serviceFilter, locationFilter, adFilter, datePreset, startDate, endDate, sortOrder]);
+  }, [leads, query, stageFilter, channelFilter, serviceFilter, locationFilter, adFilter, datePreset, startDate, endDate, sortOrder]);
 
   const confirmedCount = filteredLeads.filter((l) => l.stage === "Confirmed").length;
   const total = filteredLeads.length;
@@ -738,8 +757,26 @@ function LeadsPageContent() {
           </div>
         </div>
 
-        {/* Filters Button with Dropdown Popover */}
-        <div className="relative">
+        {/* Search + Filters */}
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="flex items-center gap-2 rounded-2xl border border-zinc-200/90 bg-white px-3.5 py-2 text-zinc-400 shadow-2xs w-64 sm:w-72 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-100 transition-all">
+            <SearchIcon />
+            <input
+              type="text"
+              placeholder="Search name, phone, ad name..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="w-full bg-transparent text-xs font-semibold text-zinc-700 placeholder:text-zinc-400 focus:outline-none"
+            />
+            {query && (
+              <button onClick={() => setQuery("")} className="text-zinc-400 hover:text-zinc-600 transition-colors" title="Clear search">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
+            )}
+          </div>
+
+          {/* Filters Button with Dropdown Popover */}
+          <div className="relative">
           <button
             onClick={() => setShowFilterPopover((p) => !p)}
             className={`flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-bold transition-all shadow-2xs ${
@@ -985,6 +1022,7 @@ function LeadsPageContent() {
               </div>
             </>
           )}
+        </div>
         </div>
       </div>
 

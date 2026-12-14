@@ -17,6 +17,7 @@ export async function GET(request: NextRequest) {
   const stage = searchParams.get("stage")?.trim();
   const channel = searchParams.get("channel")?.trim();
   const query = searchParams.get("q")?.trim().toLowerCase();
+  const ad = searchParams.get("ad")?.trim().toLowerCase();
   const startDate = searchParams.get("startDate")?.trim();
   const endDate = searchParams.get("endDate")?.trim();
   const datePreset = searchParams.get("datePreset")?.trim();
@@ -33,13 +34,24 @@ export async function GET(request: NextRequest) {
     leads = leads.filter((l) => l.channel.toLowerCase() === channel.toLowerCase());
   }
 
+  if (ad && ad !== "all ads" && ad !== "all") {
+    leads = leads.filter(
+      (l) =>
+        (l.adName && l.adName.toLowerCase() === ad) ||
+        (l.adsetName && l.adsetName.toLowerCase() === ad)
+    );
+  }
+
   if (query) {
     leads = leads.filter(
       (l) =>
         l.name.toLowerCase().includes(query) ||
         (l.phone && l.phone.includes(query)) ||
         (l.email && l.email.toLowerCase().includes(query)) ||
-        (l.city && l.city.toLowerCase().includes(query))
+        (l.city && l.city.toLowerCase().includes(query)) ||
+        (l.adName && l.adName.toLowerCase().includes(query)) ||
+        (l.adsetName && l.adsetName.toLowerCase().includes(query)) ||
+        (l.campaignName && l.campaignName.toLowerCase().includes(query))
     );
   }
 

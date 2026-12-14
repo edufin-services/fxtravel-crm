@@ -30,12 +30,21 @@ export async function GET(request: NextRequest) {
   ]);
 
   for (const lead of leads) {
-    if (lead.name.toLowerCase().includes(query)) {
+    if (
+      lead.name.toLowerCase().includes(query) ||
+      (lead.phone && lead.phone.includes(query)) ||
+      (lead.email && lead.email.toLowerCase().includes(query)) ||
+      (lead.city && lead.city.toLowerCase().includes(query)) ||
+      (lead.adName && lead.adName.toLowerCase().includes(query)) ||
+      (lead.adsetName && lead.adsetName.toLowerCase().includes(query)) ||
+      (lead.campaignName && lead.campaignName.toLowerCase().includes(query))
+    ) {
+      const adLabel = lead.adName?.trim() || lead.adsetName?.trim();
       results.push({
         id: lead.id,
         type: "lead",
         title: lead.name,
-        subtitle: `${lead.channel} · ${lead.stage}`,
+        subtitle: `${lead.channel} · ${lead.stage}${adLabel ? ` · ${adLabel}` : ""}`,
         href: `/dashboard/leads?leadId=${lead.id}`,
       });
     }

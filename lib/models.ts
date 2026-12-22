@@ -385,3 +385,13 @@ const EmailReportLogSchema = new Schema({
 });
 
 export const EmailReportLogModel = models.EmailReportLog ?? model("EmailReportLog", EmailReportLogSchema);
+
+// Phones signed in to the mobile app, for new-lead alerts.
+const PushTokenSchema = new Schema({
+  token: { type: String, required: true, unique: true },
+  userId: { type: String, default: "", index: true },
+  isAdmin: { type: Boolean, default: false },
+  updatedAt: { type: String, required: true },
+});
+
+export const PushTokenModel = models.PushToken ?? model("PushToken", PushTokenSchema);

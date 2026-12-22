@@ -20,6 +20,7 @@ import {
   UserModel,
   WebsiteLeadModel,
 } from "./models";
+import { queueNewLeadPush } from "./push";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -673,6 +674,8 @@ export async function createLead(lead: Omit<Lead, "id" | "createdAt">): Promise<
     email: newLead.email,
     details: `New lead created via ${newLead.channel || "CRM"} in stage "${newLead.stage}"`,
   }).catch((err) => console.error("[audit] createLead log error:", err));
+
+  if (!newLead.isClientVisit) queueNewLeadPush(newLead);
 
   if (newLead.stage === "Confirmed") {
     logLeadActivity({
@@ -1425,6 +1428,7 @@ export async function createForexOrder(orderData: Partial<Lead>) {
     channel: orderData.channel || "WhatsApp",
   };
   const doc = await LeadModel.create(newOrder);
+  queueNewLeadPush({ id, name: orderData.name || "Website order", channel: newOrder.channel, ownerId: newOrder.ownerId });
   return doc.toObject();
 }
 

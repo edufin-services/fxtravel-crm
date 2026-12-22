@@ -76,7 +76,7 @@ export default function Sidebar({ isTeamLeader }: { isTeamLeader?: boolean }) {
       {/* Nav List */}
       <nav className="mt-4 flex flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden">
         {(isTeamLeader
-          ? [...NAV_ITEMS.slice(0, 3), { href: "/dashboard/team-leads", label: "Team Leads", icon: <UserCheckIcon /> }, ...NAV_ITEMS.slice(3)]
+          ? [...NAV_ITEMS.slice(0, 2), { href: "/dashboard/team-leads", label: "Team Leads", icon: <UserCheckIcon /> }, ...NAV_ITEMS.slice(2)]
           : NAV_ITEMS
         ).map((item) => {
           const targetPath = pendingHref ?? pathname;

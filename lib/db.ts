@@ -383,6 +383,14 @@ export async function demoteOtherLeaders(leader: User): Promise<void> {
   if (others.length) await UserModel.updateMany({ id: { $in: others } }, { $set: { isTeamLeader: false } });
 }
 
+// The owner id to look a lead up under when userId edits it: a teammate's if userId leads their branch, else userId.
+export async function leadOwnerFor(leadId: string, userId: string): Promise<string> {
+  const user = await getUserById(userId);
+  if (!user?.isTeamLeader) return userId;
+  const doc = await LeadModel.findOne({ id: leadId, isClientVisit: { $ne: true }, deletedAt: null });
+  return teamOf(user, await getAllUsers()).some((u) => u.id === doc?.ownerId) ? doc.ownerId : userId;
+}
+
 // The other members' leads of a team leader's branch; null when the user is not a team leader.
 export async function getTeamLeads(userId: string): Promise<{ members: { id: string; name: string }[]; leads: Lead[] } | null> {
   const leader = await getUserById(userId);
@@ -722,7 +730,8 @@ export async function updateLead(
     "firstPayment" | "secondPayment" | "thirdPaymentAmount" | "otcAmount" | "totalServiceCharge" |
     "companyName" | "designation" | "yearlyVolume" | "rateOfferedCN" | "rateOfferedCard" | "rateOfferedTTDD" | "nextFollowUp" | "feedback" | "clientVisitStatus" |
     "assignedAt" | "assignedByUserId" | "assignedByUserName" | "assignedFromUserId" | "assignedFromUserName" | "originalCreatedAt"
-  >>
+  >>,
+  actorId: string = ownerId // who is editing; differs from the owner when a team leader does
 ): Promise<Lead | undefined> {
   await dbConnect();
   const prevDoc = await LeadModel.findOne({ id, ownerId });
@@ -746,12 +755,12 @@ export async function updateLead(
     if (!prev.originalCreatedAt) {
       setUpdates.originalCreatedAt = prev.createdAt;
     }
-    const assigner = await getUserById(ownerId);
+    const assigner = await getUserById(actorId);
     assignerName = assigner ? assigner.name : "User";
-    setUpdates.assignedByUserId = ownerId;
+    setUpdates.assignedByUserId = actorId;
     setUpdates.assignedByUserName = assignerName;
     setUpdates.assignedFromUserId = prev.ownerId;
-    setUpdates.assignedFromUserName = assignerName;
+    setUpdates.assignedFromUserName = actorId === ownerId ? assignerName : (await getUserById(ownerId))?.name ?? "User";
 
     const targetUser = await getUserById(updates.ownerId);
     if (targetUser) {

@@ -275,7 +275,7 @@ export default function LeadDrawer({
   lead: DrawerLead;
   onClose: () => void;
   onSubmit: (data: LeadUpdate) => Promise<{ error?: string }>;
-  onDelete: () => void;
+  onDelete?: () => void;
   onDocumentsChange: (docs: LeadDocument[]) => void;
   onProposalDocChange: (doc: LeadDocument | null) => void;
   onRegistrationDocChange: (doc: LeadDocument | null) => void;
@@ -1869,7 +1869,8 @@ export default function LeadDrawer({
 
         {/* ── Footer ─────────────────────────────────────────────────────────── */}
         <div className="flex-none flex items-center justify-between gap-3 px-5 py-3.5 border-t border-zinc-200/80 bg-zinc-50/50 backdrop-blur-xs">
-          <button
+          {/* The empty span keeps Save on the right when deleting is not offered. */}
+          {!onDelete ? <span /> : <button
             type="button"
             onClick={onDelete}
             className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50 hover:text-red-700 transition-colors"
@@ -1878,7 +1879,7 @@ export default function LeadDrawer({
               <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
             </svg>
             Delete
-          </button>
+          </button>}
           <div className="flex items-center gap-2.5">
             {error && (
               <span className="text-xs font-semibold text-red-600 truncate max-w-[180px]" title={error}>

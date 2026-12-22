@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { STAGES } from "@/lib/constants";
-import { deleteLead, deleteLeadAdmin, getLeadById, getUserById, updateLead, updateLeadAdmin } from "@/lib/db";
+import { deleteLead, deleteLeadAdmin, getLeadById, getUserById, leadOwnerFor, updateLead, updateLeadAdmin } from "@/lib/db";
 import { EMAIL_STAGES, sendStageEmail } from "@/lib/email";
 import { getSession } from "@/lib/session";
 
@@ -98,13 +98,16 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/leads/
   if (feedback !== undefined) updates.feedback = typeof feedback === "string" ? feedback : "";
   if (clientVisitStatus !== undefined) updates.clientVisitStatus = typeof clientVisitStatus === "string" ? clientVisitStatus : "Live";
 
+  // A team leader edits a teammate's lead under that teammate's id.
+  const holderId = session.isAdmin ? "" : await leadOwnerFor(id, session.userId);
+
   if (stage !== undefined) {
     if (!STAGES.includes(stage)) return NextResponse.json({ error: "Invalid stage." }, { status: 400 });
 
     updates.stage = stage;
     const lead = session.isAdmin
       ? await updateLeadAdmin(id, updates)
-      : await updateLead(id, session.userId, updates);
+      : await updateLead(id, holderId, updates, session.userId);
     if (!lead) return NextResponse.json({ error: "Lead not found." }, { status: 404 });
 
     // Fire email (non-blocking)
@@ -119,7 +122,7 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/leads/
 
   const lead = session.isAdmin
     ? await updateLeadAdmin(id, updates)
-    : await updateLead(id, session.userId, updates);
+    : await updateLead(id, holderId, updates, session.userId);
   if (!lead) return NextResponse.json({ error: "Lead not found." }, { status: 404 });
   return NextResponse.json({ lead });
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { CHANNELS, SERVICES, STAGES, type Channel, type Stage } from "@/lib/constants";
 import { formatRelativeTime } from "@/lib/format";
 import { SearchIcon } from "@/app/dashboard/icons";
@@ -266,6 +266,11 @@ function getAssignerInfo(deal: Lead) {
 function LeadsPageContent() {
   const searchParams = useSearchParams();
   const targetLeadId = searchParams.get("leadId") || searchParams.get("id");
+  // Also rendered at /dashboard/team-leads: the same screen over a team leader's teammates' leads.
+  const teamView = usePathname() === "/dashboard/team-leads";
+  const [members, setMembers] = useState<{ id: string; name: string }[]>([]);
+  const [memberFilter, setMemberFilter] = useState("");
+  const memberName = (id?: string) => members.find((m) => m.id === id)?.name ?? "";
 
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
@@ -324,16 +329,16 @@ function LeadsPageContent() {
   const firedReminderIds = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    fetch("/api/leads", { cache: "no-store" })
+    fetch(teamView ? "/api/team-leads" : "/api/leads", { cache: "no-store" })
       .then((r) => r.json())
-      .then((d) => setLeads(d.leads ?? []))
+      .then((d) => { setLeads(d.leads ?? []); setMembers(d.members ?? []); })
       .finally(() => setLoading(false));
 
     fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => { if (d.user?.id) setMyId(d.user.id); })
       .catch(() => {});
-  }, []);
+  }, [teamView]);
 
   useEffect(() => {
     if (targetLeadId && leads.length > 0) {
@@ -345,6 +350,7 @@ function LeadsPageContent() {
   }, [targetLeadId, leads]);
 
   useEffect(() => {
+    if (teamView) return; // a teammate's reminders are theirs to be alerted about
     function checkReminders() {
       const now = Date.now();
       let hasFiredNew = false;
@@ -374,7 +380,7 @@ function LeadsPageContent() {
     checkReminders();
     const interval = setInterval(checkReminders, 15_000);
     return () => clearInterval(interval);
-  }, [leads]);
+  }, [leads, teamView]);
 
   function dismissReminder(leadId: string) {
     setReminderAlerts((prev) => prev.filter((a) => a.leadId !== leadId));
@@ -515,7 +521,9 @@ function LeadsPageContent() {
     });
     const body = await res.json();
     if (res.ok) {
-      if (myId && body.lead.ownerId && body.lead.ownerId !== myId) {
+      // Handed to someone whose leads this screen does not list.
+      const owner = body.lead.ownerId;
+      if (owner && (teamView ? !members.some((m) => m.id === owner) : myId && owner !== myId)) {
         setLeads((p) => p.filter((l) => l.id !== id));
         setEditingLead((p) => (p?.id === id ? null : p));
       } else {
@@ -581,6 +589,7 @@ function LeadsPageContent() {
     setServiceFilter("All Services");
     setLocationFilter("All Locations");
     setAdFilter("All Ads");
+    setMemberFilter("");
     setQuery("");
   }
 
@@ -588,6 +597,8 @@ function LeadsPageContent() {
   const filteredLeads = useMemo(() => {
     const q = query.trim().toLowerCase();
     return leads.filter((l) => {
+      if (memberFilter && l.ownerId !== memberFilter) return false;
+
       // 0. Text Search Filter
       if (q) {
         const matchQuery =
@@ -669,7 +680,7 @@ function LeadsPageContent() {
       const timeB = new Date(b.createdAt || 0).getTime();
       return sortOrder === "desc" ? timeB - timeA : timeA - timeB;
     });
-  }, [leads, query, stageFilter, channelFilter, serviceFilter, locationFilter, adFilter, datePreset, startDate, endDate, sortOrder]);
+  }, [leads, memberFilter, query, stageFilter, channelFilter, serviceFilter, locationFilter, adFilter, datePreset, startDate, endDate, sortOrder]);
 
   const confirmedCount = filteredLeads.filter((l) => l.stage === "Confirmed").length;
   const total = filteredLeads.length;
@@ -681,12 +692,12 @@ function LeadsPageContent() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-black text-zinc-900 tracking-tight">Leads &amp; Pipeline</h1>
+            <h1 className="text-2xl font-black text-zinc-900 tracking-tight">{teamView ? "Team Leads" : <>Leads &amp; Pipeline</>}</h1>
             <span className="rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold px-2.5 py-0.5 border border-emerald-200/80">
               Active CRM
             </span>
           </div>
-          <p className="mt-1 text-xs text-zinc-500 font-medium">Manage and convert enquiry leads through your 4-stage pipeline</p>
+          <p className="mt-1 text-xs text-zinc-500 font-medium">{teamView ? "View and edit your branch team's leads" : "Manage and convert enquiry leads through your 4-stage pipeline"}</p>
         </div>
 
         <div className="flex items-center gap-3">
@@ -722,13 +733,13 @@ function LeadsPageContent() {
           />
 
           {/* New Lead Button */}
-          <button
+          {!teamView && <button
             onClick={() => setModalStage(STAGES[0])}
             className="flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-600/20 active:scale-95 transition-all"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14" strokeLinecap="round"/></svg>
             New Lead
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -759,6 +770,12 @@ function LeadsPageContent() {
 
         {/* Search + Filters */}
         <div className="flex items-center gap-2.5 flex-wrap">
+          {teamView && (
+            <select aria-label="Team member" value={memberFilter} onChange={(e) => setMemberFilter(e.target.value)} className="rounded-2xl border border-zinc-200/90 bg-white px-3.5 py-2.5 text-xs font-bold text-zinc-700 shadow-2xs cursor-pointer focus:border-emerald-500 focus:outline-none">
+              <option value="">All members</option>
+              {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+          )}
           <div className="flex items-center gap-2 rounded-2xl border border-zinc-200/90 bg-white px-3.5 py-2 text-zinc-400 shadow-2xs w-64 sm:w-72 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-100 transition-all">
             <SearchIcon />
             <input
@@ -1172,18 +1189,19 @@ function LeadsPageContent() {
                               <p className={`truncate text-[13px] font-bold leading-snug ${isColored ? "text-white" : "text-zinc-900 group-hover:text-emerald-700 transition-colors"}`}>
                                 {deal.name}
                               </p>
+                              {teamView && <span className={`block truncate text-[10.5px] font-semibold ${isColored ? "text-white/80" : "text-indigo-600"}`}>{memberName(deal.ownerId)}</span>}
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
                               <span className={`text-[10.5px] font-medium ${isColored ? "text-white/80" : "text-zinc-400"}`}>
                                 {formatRelativeTime(deal.createdAt)}
                               </span>
-                              <button
+                              {!teamView && <button
                                 onClick={(e) => { e.stopPropagation(); handleDelete(deal.id); }}
                                 className={`opacity-0 group-hover:opacity-100 rounded p-0.5 transition-all shrink-0 ${isColored ? "text-white/60 hover:text-white hover:bg-white/20" : "text-zinc-400 hover:text-red-500 hover:bg-red-50"}`}
                                 title="Delete Lead"
                               >
                                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
-                              </button>
+                              </button>}
                             </div>
                           </div>
 
@@ -1346,7 +1364,7 @@ function LeadsPageContent() {
                 </div>
 
                 {/* Add Lead button matching Forex CRM */}
-                {!loading && (
+                {!loading && !teamView && (
                   <button
                     onClick={() => setModalStage(stage)}
                     className="mt-2.5 flex-none flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-zinc-300 bg-white/70 py-2 text-xs font-semibold text-zinc-500 hover:text-zinc-800 hover:bg-white hover:border-zinc-400 shadow-2xs transition-all"
@@ -1442,6 +1460,7 @@ function LeadsPageContent() {
                                 {deal.name}
                               </p>
                               <div className="flex items-center gap-2 mt-0.5">
+                                {teamView && <span className={`text-xs font-bold ${isColored ? "text-white" : "text-indigo-600"}`}>{memberName(deal.ownerId)}</span>}
                                 {deal.phone && (
                                   <span className={`text-xs font-medium tracking-tight ${isColored ? "text-white/80" : "text-zinc-500"}`}>
                                     {deal.phone}
@@ -1739,7 +1758,7 @@ function LeadsPageContent() {
           lead={editingLead}
           onClose={() => setEditingLead(null)}
           onSubmit={(data) => handleUpdateDeal(editingLead.id, data)}
-          onDelete={() => handleDelete(editingLead.id)}
+          onDelete={teamView ? undefined : () => handleDelete(editingLead.id)}
           onDocumentsChange={(docs: LeadDocument[]) => patchLead(editingLead.id, { documents: docs })}
           onProposalDocChange={(doc) => patchLead(editingLead.id, { proposalDoc: doc })}
           onRegistrationDocChange={(doc) => patchLead(editingLead.id, { registrationDoc: doc })}

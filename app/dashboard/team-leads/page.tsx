@@ -1,14 +1,15 @@
 import { redirect } from "next/navigation";
-import { getTeamLeads } from "@/lib/db";
+import { getUserById } from "@/lib/db";
 import { getSession } from "@/lib/session";
-import TeamLeadsClient from "./TeamLeadsClient";
+import LeadsPage from "../leads/page";
 
 export const dynamic = "force-dynamic";
 
+// The Leads screen itself; it switches to the team's leads on this path.
 export default async function TeamLeadsPage() {
   const session = await getSession();
-  const team = session?.userId ? await getTeamLeads(session.userId) : null;
-  if (!team) redirect("/dashboard");
+  const user = session?.userId ? await getUserById(session.userId) : null;
+  if (!user?.isTeamLeader) redirect("/dashboard");
 
-  return <TeamLeadsClient members={team.members} leads={JSON.parse(JSON.stringify(team.leads))} />;
+  return <LeadsPage />;
 }

@@ -2,6 +2,7 @@ import { mkdir, unlink, writeFile } from "fs/promises";
 import path from "path";
 import { NextRequest, NextResponse } from "next/server";
 import { dbConnect } from "@/lib/mongoose";
+import { leadOwnerFor } from "@/lib/db";
 import { LeadModel } from "@/lib/models";
 import { getSession } from "@/lib/session";
 
@@ -14,7 +15,7 @@ export async function POST(request: NextRequest, ctx: Ctx) {
   const { id } = await ctx.params;
   await dbConnect();
 
-  const lead = await LeadModel.findOne(session.isAdmin ? { id } : { id, ownerId: session.userId });
+  const lead = await LeadModel.findOne(session.isAdmin ? { id } : { id, ownerId: await leadOwnerFor(id, session.userId!) });
   if (!lead) return NextResponse.json({ error: "Lead not found." }, { status: 404 });
 
   let formData: FormData;
@@ -49,7 +50,7 @@ export async function DELETE(request: NextRequest, ctx: Ctx) {
   if (!url) return NextResponse.json({ error: "Missing url." }, { status: 400 });
 
   await dbConnect();
-  const lead = await LeadModel.findOne(session.isAdmin ? { id } : { id, ownerId: session.userId });
+  const lead = await LeadModel.findOne(session.isAdmin ? { id } : { id, ownerId: await leadOwnerFor(id, session.userId!) });
   if (!lead) return NextResponse.json({ error: "Lead not found." }, { status: 404 });
 
   lead.otcInvoices = (lead.otcInvoices ?? []).filter((d: { url: string }) => d.url !== url);

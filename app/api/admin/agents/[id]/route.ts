@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { deleteUser, getUserById, getUserByEmail, updateUser } from "@/lib/db";
+import { deleteUser, demoteOtherLeaders, getUserById, getUserByEmail, updateUser } from "@/lib/db";
 import { getSession } from "@/lib/session";
 
 export async function DELETE(_request: NextRequest, ctx: RouteContext<"/api/admin/agents/[id]">) {
@@ -23,7 +23,7 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/admin/
   }
 
   const body = await request.json().catch(() => null);
-  const { name, company, email, password, branchId, branchName, isLeadPaused, leadPauseReason } = body ?? {};
+  const { name, company, email, password, branchId, branchName, isLeadPaused, leadPauseReason, isTeamLeader } = body ?? {};
 
   const updates: {
     name?: string;
@@ -35,7 +35,10 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/admin/
     isLeadPaused?: boolean;
     leadPauseReason?: string;
     leadPausedAt?: string;
+    isTeamLeader?: boolean;
   } = {};
+
+  if (typeof isTeamLeader === "boolean") updates.isTeamLeader = isTeamLeader;
 
   if (typeof name === "string") {
     if (!name.trim()) {
@@ -96,6 +99,8 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/admin/
     return NextResponse.json({ error: "Failed to update user." }, { status: 500 });
   }
 
+  if (updatedUser.isTeamLeader) await demoteOtherLeaders(updatedUser);
+
   return NextResponse.json({
     agent: {
       id: updatedUser.id,
@@ -108,6 +113,7 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/admin/
       isLeadPaused: !!updatedUser.isLeadPaused,
       leadPauseReason: updatedUser.leadPauseReason || "",
       leadPausedAt: updatedUser.leadPausedAt || "",
+      isTeamLeader: !!updatedUser.isTeamLeader,
     },
   });
 }

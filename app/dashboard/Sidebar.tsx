@@ -30,7 +30,7 @@ const NAV_ITEMS = [
   { href: "/dashboard/trash", label: "Trash", icon: <TrashIcon /> },
 ];
 
-export default function Sidebar() {
+export default function Sidebar({ isTeamLeader }: { isTeamLeader?: boolean }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -75,7 +75,10 @@ export default function Sidebar() {
 
       {/* Nav List */}
       <nav className="mt-4 flex flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden">
-        {NAV_ITEMS.map((item) => {
+        {(isTeamLeader
+          ? [...NAV_ITEMS.slice(0, 3), { href: "/dashboard/team-leads", label: "Team Leads", icon: <UserCheckIcon /> }, ...NAV_ITEMS.slice(3)]
+          : NAV_ITEMS
+        ).map((item) => {
           const targetPath = pendingHref ?? pathname;
           const isActive =
             item.href === "/dashboard"

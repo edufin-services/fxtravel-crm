@@ -25,6 +25,7 @@ export async function GET() {
       isLeadPaused: !!a.isLeadPaused,
       leadPauseReason: a.leadPauseReason || "",
       leadPausedAt: a.leadPausedAt || "",
+      isTeamLeader: !!a.isTeamLeader,
     })),
   });
 }

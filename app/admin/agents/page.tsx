@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { DEFAULT_USER_PASSWORD, BRANCHES } from "@/lib/constants";
+import { teamOf } from "@/lib/team";
 
 type Agent = {
   id: string;
@@ -15,6 +16,7 @@ type Agent = {
   isLeadPaused?: boolean;
   leadPauseReason?: string;
   leadPausedAt?: string;
+  isTeamLeader?: boolean;
 };
 
 const GRADIENTS: Record<string, string> = {
@@ -102,6 +104,7 @@ export default function AdminAgentsPage() {
       branchName?: string;
       isLeadPaused?: boolean;
       leadPauseReason?: string;
+      isTeamLeader?: boolean;
     }
   ) {
     const res = await fetch(`/api/admin/agents/${id}`, {
@@ -111,7 +114,11 @@ export default function AdminAgentsPage() {
     });
     const body = await res.json();
     if (res.ok && body.agent) {
-      setAgents((prev) => prev.map((a) => (a.id === id ? body.agent : a)));
+      // The server stands down the branch's previous leader; mirror that here.
+      setAgents((prev) => {
+        const stoodDown = body.agent.isTeamLeader ? teamOf<Agent>(body.agent, prev) : [];
+        return prev.map((a) => (a.id === id ? body.agent : stoodDown.includes(a) ? { ...a, isTeamLeader: false } : a));
+      });
       setEditAgent(null);
     }
     return body;
@@ -300,6 +307,11 @@ export default function AdminAgentsPage() {
                     <span className={`h-1.5 w-1.5 rounded-full ${isKolkata ? "bg-purple-500" : "bg-blue-500"}`} />
                     {agent.branchName || "Delhi NCR Branch"}
                   </span>
+                  {agent.isTeamLeader && (
+                    <span className="ml-1 inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold border bg-emerald-50 text-emerald-700 border-emerald-200">
+                      Team Leader
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -682,6 +694,7 @@ function EditAgentModal({
     branchName?: string;
     isLeadPaused?: boolean;
     leadPauseReason?: string;
+    isTeamLeader?: boolean;
   }) => Promise<{ error?: string }>;
 }) {
   const [name, setName] = useState(agent.name);
@@ -694,6 +707,7 @@ function EditAgentModal({
   const [showPassword, setShowPassword] = useState(false);
   const [isLeadPaused, setIsLeadPaused] = useState(Boolean(agent.isLeadPaused));
   const [leadPauseReason, setLeadPauseReason] = useState(agent.leadPauseReason || "On Leave");
+  const [isTeamLeader, setIsTeamLeader] = useState(Boolean(agent.isTeamLeader));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -711,6 +725,7 @@ function EditAgentModal({
       branchName: string;
       isLeadPaused: boolean;
       leadPauseReason: string;
+      isTeamLeader: boolean;
     } = {
       name: name.trim(),
       company: company.trim(),
@@ -719,6 +734,7 @@ function EditAgentModal({
       branchName: chosenBranch.name,
       isLeadPaused,
       leadPauseReason: isLeadPaused ? leadPauseReason.trim() : "",
+      isTeamLeader,
     };
     if (password.trim()) {
       payload.password = password.trim();
@@ -782,6 +798,14 @@ function EditAgentModal({
               Changing branch updates round-robin lead allocation for this user.
             </p>
           </div>
+
+          <label className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3.5 cursor-pointer">
+            <span>
+              <span className="text-xs font-bold text-zinc-900 block">Team leader</span>
+              <span className="text-[11px] text-zinc-500 block">Can view (not edit) this branch's leads. One per branch: replaces the current leader.</span>
+            </span>
+            <input type="checkbox" checked={isTeamLeader} onChange={(e) => setIsTeamLeader(e.target.checked)} className="h-4 w-4 accent-emerald-600" />
+          </label>
 
           {/* Lead Directing Status Card */}
           <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3.5 space-y-2.5">

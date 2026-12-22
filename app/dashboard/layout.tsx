@@ -24,7 +24,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <div className="flex min-h-screen bg-zinc-50/50">
-      <Sidebar />
+      <Sidebar isTeamLeader={!!user.isTeamLeader} />
 
       <div className="flex flex-1 flex-col min-w-0">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-zinc-200/80 bg-white/90 backdrop-blur-md px-4 sm:px-6 shadow-xs">

@@ -29,6 +29,8 @@ const UserSchema = new Schema({
   isLeadPaused: { type: Boolean, default: false },
   leadPauseReason: { type: String, default: "" },
   leadPausedAt: { type: String, default: "" },
+  // Sees (not edits) the other members' leads of their branch. One per branch.
+  isTeamLeader: { type: Boolean, default: false },
 });
 
 export const UserModel = models.User ?? model("User", UserSchema);

@@ -21,6 +21,7 @@ import {
   WebsiteLeadModel,
 } from "./models";
 import { queueNewLeadPush } from "./push";
+import { teamOf } from "./team";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -43,6 +44,7 @@ export type User = {
   isLeadPaused?: boolean;
   leadPauseReason?: string;
   leadPausedAt?: string;
+  isTeamLeader?: boolean;
 };
 
 export type Notification = {
@@ -368,11 +370,26 @@ export async function updateUserPassword(userId: string, passwordHash: string): 
 
 export async function updateUser(
   userId: string,
-  updates: Partial<Pick<User, "name" | "company" | "email" | "phone" | "passwordHash" | "branchId" | "branchName" | "isLeadPaused" | "leadPauseReason" | "leadPausedAt">>
+  updates: Partial<Pick<User, "name" | "company" | "email" | "phone" | "passwordHash" | "branchId" | "branchName" | "isLeadPaused" | "leadPauseReason" | "leadPausedAt" | "isTeamLeader">>
 ): Promise<User | undefined> {
   await dbConnect();
   const doc = await UserModel.findOneAndUpdate({ id: userId }, { $set: updates }, { returnDocument: "after" });
   return doc ? toPlain<User>(doc) : undefined;
+}
+
+// A branch has one team leader, so naming one stands the others in that branch down.
+export async function demoteOtherLeaders(leader: User): Promise<void> {
+  const others = teamOf(leader, await getAllUsers()).filter((u) => u.isTeamLeader).map((u) => u.id);
+  if (others.length) await UserModel.updateMany({ id: { $in: others } }, { $set: { isTeamLeader: false } });
+}
+
+// The other members' leads of a team leader's branch; null when the user is not a team leader.
+export async function getTeamLeads(userId: string): Promise<{ members: { id: string; name: string }[]; leads: Lead[] } | null> {
+  const leader = await getUserById(userId);
+  if (!leader?.isTeamLeader) return null;
+  const members = teamOf(leader, await getAllUsers()).map((u) => ({ id: u.id, name: u.name }));
+  const docs = await LeadModel.find({ ownerId: { $in: members.map((m) => m.id) }, isClientVisit: { $ne: true }, deletedAt: null }).sort({ createdAt: -1 });
+  return { members, leads: docs.map((d) => toPlain<Lead>(d)) };
 }
 
 export async function updateUserProfile(

@@ -3,6 +3,7 @@ import { getSession } from "@/lib/session";
 import { dbConnect } from "@/lib/mongoose";
 import { LeadModel } from "@/lib/models";
 import { getAllUsers, logLeadActivity } from "@/lib/db";
+import { queueAlert } from "@/lib/alerts";
 
 export async function POST(request: NextRequest) {
   try {
@@ -92,17 +93,25 @@ export async function POST(request: NextRequest) {
             $set: {
               ownerId: sheeba.id,
               city: "Delhi NCR",
+              stage: "Initial", // a reassigned lead starts again
             },
           }
         );
+        const fromName = users.find((u) => u.id === lead.ownerId)?.name ?? "Admin";
         logLeadActivity({
-          type: "lead_updated",
+          type: "lead_assigned",
           leadId: lead.id,
           leadName: lead.name,
           ownerId: sheeba.id,
+          ownerName: sheeba.name,
+          fromName,
+          byName: "Admin (campaign rule)",
+          previousStage: lead.stage,
+          newStage: "Initial",
           channel: lead.channel,
           details: `Lead transferred to Sheeba Birla (Delhi NCR Campaign Rule)`,
         }).catch(() => null);
+        queueAlert({ id: lead.id, name: lead.name, channel: lead.channel, ownerId: sheeba.id, byName: "Admin (campaign rule)", fromName });
         delhiCount++;
       } else if (isKolkata && mouparna && lead.ownerId !== mouparna.id) {
         await LeadModel.updateOne(
@@ -111,17 +120,25 @@ export async function POST(request: NextRequest) {
             $set: {
               ownerId: mouparna.id,
               city: "Kolkata",
+              stage: "Initial", // a reassigned lead starts again
             },
           }
         );
+        const fromName = users.find((u) => u.id === lead.ownerId)?.name ?? "Admin";
         logLeadActivity({
-          type: "lead_updated",
+          type: "lead_assigned",
           leadId: lead.id,
           leadName: lead.name,
           ownerId: mouparna.id,
+          ownerName: mouparna.name,
+          fromName,
+          byName: "Admin (campaign rule)",
+          previousStage: lead.stage,
+          newStage: "Initial",
           channel: lead.channel,
           details: `Lead transferred to Mouparna Banerjee (Kolkata Campaign Rule)`,
         }).catch(() => null);
+        queueAlert({ id: lead.id, name: lead.name, channel: lead.channel, ownerId: mouparna.id, byName: "Admin (campaign rule)", fromName });
         kolkataCount++;
       }
     }

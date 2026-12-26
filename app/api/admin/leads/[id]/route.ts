@@ -96,7 +96,7 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/admin/
   if (!lead) return NextResponse.json({ error: "Lead not found." }, { status: 404 });
 
   // Fire stage email if stage transitioned (non-blocking)
-  if (stage && EMAIL_STAGES.has(stage) && lead.email) {
+  if (stage && lead.stage === stage && EMAIL_STAGES.has(stage) && lead.email) {
     sendStageEmail(lead.name, lead.email, stage).catch((err) =>
       console.error("[email] Admin stage email failed:", err)
     );

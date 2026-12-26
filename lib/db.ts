@@ -20,7 +20,7 @@ import {
   UserModel,
   WebsiteLeadModel,
 } from "./models";
-import { queueNewLeadPush } from "./push";
+import { queueAlert } from "./alerts";
 import { teamOf } from "./team";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -233,10 +233,12 @@ export type ImportedLead = {
   campaignName?: string;
 };
 
-export type LeadActivityType = "stage_change" | "new_lead" | "lead_confirmed" | "lead_updated" | "lead_deleted";
+export type LeadActivityType = "stage_change" | "new_lead" | "lead_confirmed" | "lead_updated" | "lead_deleted" | "lead_assigned";
 
 export type LeadActivity = {
   id: string;
+  fromName?: string; // reassignment history: who had the lead, and who moved it (ownerName is the new owner)
+  byName?: string;
   type: LeadActivityType;
   leadId: string;
   leadName: string;
@@ -700,7 +702,7 @@ export async function createLead(lead: Omit<Lead, "id" | "createdAt">): Promise<
     details: `New lead created via ${newLead.channel || "CRM"} in stage "${newLead.stage}"`,
   }).catch((err) => console.error("[audit] createLead log error:", err));
 
-  if (!newLead.isClientVisit) queueNewLeadPush(newLead);
+  if (!newLead.isClientVisit) queueAlert(newLead);
 
   if (newLead.stage === "Confirmed") {
     logLeadActivity({
@@ -750,6 +752,9 @@ export async function updateLead(
   let assignerName = "";
   if (updates.ownerId && prev && updates.ownerId !== prev.ownerId) {
     isAssignedToOther = true;
+    // Whatever stage it was in, a reassigned lead starts again.
+    setUpdates.stage = "Initial";
+    delete setUpdates.confirmedAt;
     setUpdates.createdAt = now; // Put at top with new date!
     setUpdates.assignedAt = now;
     if (!prev.originalCreatedAt) {
@@ -774,18 +779,25 @@ export async function updateLead(
   const updated = toPlain<Lead>(doc);
 
   if (isAssignedToOther) {
+    const fromName: string = setUpdates.assignedFromUserName || "Admin";
+    const byName: string = setUpdates.assignedByUserName || "Admin";
     logLeadActivity({
-      type: "lead_updated",
+      type: "lead_assigned",
       leadId: updated.id,
       leadName: updated.name,
       channel: updated.channel,
       ownerId: updated.ownerId,
+      ownerName: targetUserName || updated.ownerId,
+      fromName,
+      byName,
+      previousStage: prev!.stage,
       newStage: updated.stage,
       value: updated.value,
       phone: updated.phone,
       email: updated.email,
-      details: `Lead assigned to ${targetUserName || updated.ownerId} by ${assignerName || "User"} in stage "${updated.stage}"`,
+      details: `${byName} reassigned from ${fromName} to ${targetUserName || updated.ownerId} (${prev!.stage} → ${updated.stage})`,
     }).catch((err) => console.error("[audit] lead_assigned log error:", err));
+    if (actorId !== updated.ownerId) queueAlert({ id: updated.id, name: updated.name, channel: updated.channel, ownerId: updated.ownerId, byName, fromName });
   } else if (prev && updates.stage && updates.stage !== prev.stage) {
     logLeadActivity({
       type: "stage_change",
@@ -889,6 +901,9 @@ export async function updateLeadAdmin(
   let targetUserName = "";
   if (updates.ownerId && prev && updates.ownerId !== prev.ownerId && updates.ownerId !== "__admin__") {
     isAssignedToOther = true;
+    // Whatever stage it was in, a reassigned lead starts again.
+    setUpdates.stage = "Initial";
+    delete setUpdates.confirmedAt;
     setUpdates.createdAt = now; // Put at top with new date!
     setUpdates.assignedAt = now;
     if (!prev.originalCreatedAt) {
@@ -912,18 +927,25 @@ export async function updateLeadAdmin(
   const updated = toPlain<Lead>(doc);
 
   if (isAssignedToOther) {
+    const fromName: string = setUpdates.assignedFromUserName || "Admin";
+    const byName: string = setUpdates.assignedByUserName || "Admin";
     logLeadActivity({
-      type: "lead_updated",
+      type: "lead_assigned",
       leadId: updated.id,
       leadName: updated.name,
       channel: updated.channel,
       ownerId: updated.ownerId,
+      ownerName: targetUserName || updated.ownerId,
+      fromName,
+      byName,
+      previousStage: prev!.stage,
       newStage: updated.stage,
       value: updated.value,
       phone: updated.phone,
       email: updated.email,
-      details: `Admin assigned lead to ${targetUserName || updated.ownerId} in stage "${updated.stage}"`,
-    }).catch((err) => console.error("[audit] admin lead_assigned log error:", err));
+      details: `${byName} reassigned from ${fromName} to ${targetUserName || updated.ownerId} (${prev!.stage} → ${updated.stage})`,
+    }).catch((err) => console.error("[audit] lead_assigned log error:", err));
+    queueAlert({ id: updated.id, name: updated.name, channel: updated.channel, ownerId: updated.ownerId, byName, fromName });
   } else if (prev && updates.stage && updates.stage !== prev.stage) {
     logLeadActivity({
       type: "stage_change",
@@ -1454,7 +1476,7 @@ export async function createForexOrder(orderData: Partial<Lead>) {
     channel: orderData.channel || "WhatsApp",
   };
   const doc = await LeadModel.create(newOrder);
-  queueNewLeadPush({ id, name: orderData.name || "Website order", channel: newOrder.channel, ownerId: newOrder.ownerId });
+  queueAlert({ id, name: orderData.name || "Website order", channel: newOrder.channel, ownerId: newOrder.ownerId });
   return doc.toObject();
 }
 

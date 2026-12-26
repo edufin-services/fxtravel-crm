@@ -367,6 +367,7 @@ function LeadsPageContent() {
           ]);
 
           sendBrowserNotification(`Reminder: ${lead.name}`, {
+            tag: lead.id,
             body: lead.notes ? `${lead.notes}` : "Follow up reminder is due now.",
           });
         }

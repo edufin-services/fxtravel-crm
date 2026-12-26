@@ -324,7 +324,7 @@ const LeadActivitySchema = new Schema({
   id: { type: String, required: true, unique: true },
   type: {
     type: String,
-    enum: ["stage_change", "new_lead", "lead_confirmed", "lead_updated", "lead_deleted"],
+    enum: ["stage_change", "new_lead", "lead_confirmed", "lead_updated", "lead_deleted", "lead_assigned"],
     required: true,
     index: true,
   },
@@ -333,6 +333,8 @@ const LeadActivitySchema = new Schema({
   channel: { type: String, default: "WhatsApp" },
   ownerId: { type: String, default: "" },
   ownerName: { type: String, default: "" },
+  fromName: { type: String, default: "" },
+  byName: { type: String, default: "" },
   previousStage: { type: String, default: "" },
   newStage: { type: String, default: "" },
   value: { type: Number, default: 0 },

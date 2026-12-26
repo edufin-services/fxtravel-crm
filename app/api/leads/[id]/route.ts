@@ -111,7 +111,7 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/leads/
     if (!lead) return NextResponse.json({ error: "Lead not found." }, { status: 404 });
 
     // Fire email (non-blocking)
-    if (EMAIL_STAGES.has(stage) && lead.email) {
+    if (lead.stage === stage && EMAIL_STAGES.has(stage) && lead.email) {
       sendStageEmail(lead.name, lead.email, stage).catch((err) =>
         console.error("[email] Stage email failed:", err)
       );
